@@ -1,0 +1,5 @@
+{
+  "name": "Suraksha Chakra_safety auditor with features of disaster analyzer ",
+  "description": "An AI-powered safety auditor that analyzes construction site images and videos to generate detailed safety reports based on Indian safety codes. Upload files, and get instant feedback on compliance, violations, and warnings.",
+  "requestFramePermissions": []
+}
