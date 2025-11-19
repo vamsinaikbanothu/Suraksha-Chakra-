@@ -1,6 +1,28 @@
 
 import { Type } from "@google/genai";
 
+export const SAFETY_STANDARDS_LIST = [
+  { code: "IS 3764:1992", title: "Excavation work safety (shoring, sloping, depth)" },
+  { code: "IS 4081:1986", title: "Blasting and drilling safety" },
+  { code: "IS 3696 (Part 1 - 1987)", title: "Scaffolds safety (material, stability, guardrails, toe boards)" },
+  { code: "IS 3696 (Part 2 - 1991)", title: "Ladders safety" },
+  { code: "IS 4130:1991", title: "Demolition safety" },
+  { code: "IS 7205:1974", title: "Structural steel erection safety" },
+  { code: "IS 7969:1975", title: "Handling and storage of building materials" },
+  { code: "IS 8989:1978", title: "Concrete framed structures erection safety" },
+  { code: "NBC 2016 (Part 4)", title: "National Building Code (Fire and Life Safety)" },
+  { code: "BOCW Act 1996", title: "Building and Other Construction Workers Regulation" },
+  { code: "IS 2925:1984", title: "Industrial Safety Helmets" },
+];
+
+const INDIAN_SAFETY_STANDARDS_TEXT = SAFETY_STANDARDS_LIST.map(s => `- **${s.code}**: ${s.title}.`).join('\n   ');
+
+const INDIAN_SAFETY_STANDARDS = `
+   **REFERENCE STANDARDS (INDIAN SAFETY CODES):**
+   You must evaluate compliance based on these specific Indian Standards (IS) and Acts:
+   ${INDIAN_SAFETY_STANDARDS_TEXT}
+`;
+
 const DISASTER_CONTEXT = `
 4. **Disaster Analyzer (CRITICAL)**:
    You must strictly check for the following **MAJOR DISASTERS** and **HIGH-RISK SYMPTOMS**.
@@ -39,8 +61,10 @@ const DISASTER_CONTEXT = `
 `;
 
 export const PROMPT = `
-You are an expert safety auditor for construction sites.
+You are an expert safety auditor for construction sites, specializing in Indian Safety Standards (IS Codes).
 Analyze the attached file (image, video, or document).
+
+${INDIAN_SAFETY_STANDARDS}
 
 ${DISASTER_CONTEXT}
 
@@ -48,8 +72,8 @@ Provide a concise safety report with your findings.
 For the general safety report (Green/Red/Mitigations), use only a single, short sentence per point.
 Structure your output into four categories:
 1.  **Disaster**: The disaster analysis object.
-2.  **Green**: Safety measures correctly followed.
-3.  **Red**: Clear safety violations.
+2.  **Green**: Safety measures correctly followed. You MUST cite the relevant IS Code from the reference list above for each point (e.g., "[IS 2925] Workers wearing hard hats").
+3.  **Red**: Clear safety violations. You MUST cite the relevant IS Code from the reference list above that is violated (e.g., "[IS 3764] Excavation lacks shoring").
 4.  **Mitigations**: Suggested actions to improve safety.
 
 Your response must be in JSON format, adhering to the provided schema.
@@ -71,12 +95,12 @@ export const SAFETY_REPORT_SCHEMA = {
     },
     green: {
       type: Type.ARRAY,
-      description: "List of single-sentence descriptions of safety measures correctly followed.",
+      description: "List of safety measures followed. Include specific IS Code citation in the string.",
       items: { type: Type.STRING }
     },
     red: {
       type: Type.ARRAY,
-      description: "List of single-sentence descriptions of safety violations observed.",
+      description: "List of safety violations. Include specific IS Code citation in the string.",
       items: { type: Type.STRING }
     },
     mitigations: {
