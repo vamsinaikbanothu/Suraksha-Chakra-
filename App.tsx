@@ -9,6 +9,7 @@ import { ProgressBar } from './components/ProgressBar';
 import { StatusBar } from './components/StatusBar';
 import { ProcessInfographic } from './components/ProcessInfographic';
 import { SafetyStandardsReference } from './components/SafetyStandardsReference';
+import { CapabilitiesExplorer } from './components/CapabilitiesExplorer';
 
 const App: React.FC = () => {
   const [files, setFiles] = useState<FileWithPreview[]>([]);
@@ -203,7 +204,8 @@ const App: React.FC = () => {
         {files.length === 0 && (
             <>
                 <ProcessInfographic />
-                <SafetyStandardsReference />
+                <CapabilitiesExplorer />
+                <SafetyStandardsReference analysisData={undefined} />
             </>
         )}
 

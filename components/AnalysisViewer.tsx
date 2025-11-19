@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { FileWithPreview, SafetyReportData, DisasterAnalysis } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, ZoomInIcon, XIcon, AlertTriangleIcon, FileTextIcon, ExpandIcon, DownloadIcon, ShieldAlertIcon } from './Icons';
 import { FileUploader } from './FileUploader';
+import { SafetyStandardsReference } from './SafetyStandardsReference';
+import { SAFETY_STANDARDS_LIST } from '../constants';
 
 // Declare types for window-injected libraries
 declare global {
@@ -137,11 +139,7 @@ const MediaPreview: React.FC<{ file: FileWithPreview }> = ({ file }) => {
 
 export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, currentIndex, setCurrentIndex, isAnalyzing, onFilesSelected }) => {
     
-    const handleDownloadPdf = async () => {
-        const currentFile = files[currentIndex];
-        const currentReport = reports[currentIndex];
-        if (!currentReport || !currentFile) return;
-
+    const generatePdf = async (targetFiles: FileWithPreview[], targetReports: (SafetyReportData | null)[]) => {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF('p', 'mm', 'a4');
         const pdfWidth = doc.internal.pageSize.getWidth();
@@ -150,7 +148,7 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
         const contentWidth = pdfWidth - 2 * margin;
         let yPos = 0;
 
-        // --- PDF Generation Helpers ---
+        // --- PDF Helpers ---
         const drawHeader = () => {
             doc.setFillColor(31, 41, 55); // gray-800
             doc.rect(0, 0, pdfWidth, 25, 'F');
@@ -173,14 +171,19 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
             doc.text(`Page ${pageNumber} of ${totalPages}`, pdfWidth - margin, pdfHeight - 10, { align: 'right' });
         };
 
+        const checkPageBreak = (heightNeeded: number) => {
+            if (yPos + heightNeeded > pdfHeight - margin - 10) {
+                doc.addPage();
+                yPos = margin;
+                return true;
+            }
+            return false;
+        };
+
         const drawSection = (title: string, items: string[] | undefined, color: { r: number, g: number, b: number }) => {
             if (!items || items.length === 0) return;
 
-            const titleHeight = 10;
-            if (yPos + titleHeight > pdfHeight - margin - 15) {
-                doc.addPage();
-                yPos = margin;
-            }
+            checkPageBreak(20);
 
             doc.setFontSize(14);
             doc.setFont('helvetica', 'bold');
@@ -194,107 +197,194 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
             items.forEach(item => {
                 const splitText = doc.splitTextToSize(item, contentWidth - 5);
                 const textHeight = splitText.length * 5;
-                if (yPos + textHeight > pdfHeight - margin - 15) {
-                    doc.addPage();
-                    yPos = margin;
-                }
+                
+                checkPageBreak(textHeight + 5);
                 
                 doc.setTextColor(color.r, color.g, color.b);
                 doc.text('•', margin, yPos, { baseline: 'top' });
-                doc.setTextColor(209, 213, 219); // gray-300
+                doc.setTextColor(80, 80, 80);
                 doc.text(splitText, margin + 5, yPos);
                 yPos += textHeight + 2;
             });
             yPos += 5;
         };
 
-        // --- PDF Generation Start ---
+        // --- Loop through files ---
+        for (let i = 0; i < targetFiles.length; i++) {
+            const currentFile = targetFiles[i];
+            const currentReport = targetReports[i];
 
-        // Page 1: Cover Page
-        drawHeader();
-        
-        doc.setFontSize(24);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(243, 244, 246);
-        doc.text('Safety Analysis Report', pdfWidth / 2, yPos, { align: 'center' });
-        yPos += 15;
+            if (!currentReport || currentReport.error) continue;
 
-        // File Info Box
-        doc.setDrawColor(75, 85, 99);
-        doc.roundedRect(margin, yPos, contentWidth, 28, 3, 3, 'S');
-        doc.setFontSize(10);
-        doc.setTextColor(156, 163, 175);
-        doc.text('File Name:', margin + 5, yPos + 7);
-        doc.text('File Size:', margin + 5, yPos + 14);
-        doc.text('File Type:', margin + 5, yPos + 21);
-        doc.setTextColor(229, 231, 235);
-        doc.text(doc.splitTextToSize(currentFile.file.name, contentWidth - 35), margin + 30, yPos + 7);
-        doc.text(`${(currentFile.file.size / 1024).toFixed(2)} KB`, margin + 30, yPos + 14);
-        doc.text(currentFile.file.type, margin + 30, yPos + 21);
-        yPos += 35;
+            if (i > 0) doc.addPage();
 
-        // Disaster Section in PDF (if exists)
-        if (currentReport.disaster?.alert_type === 'critical') {
-            doc.setFillColor(220, 38, 38); // Red bg
-            doc.roundedRect(margin, yPos, contentWidth, 30, 2, 2, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(14);
-            doc.text('⚠️ CRITICAL DISASTER ALERT', margin + 5, yPos + 8);
-            doc.setFontSize(11);
-            doc.setFont('helvetica', 'normal');
-            doc.text(`DETECTED: ${currentReport.disaster.event_detected}`, margin + 5, yPos + 15);
+            // Page 1 for this file: Cover Page
+            yPos = 0;
+            drawHeader();
             
-            const msg = doc.splitTextToSize(`"${currentReport.disaster.message}"`, contentWidth - 10);
-            doc.text(msg, margin + 5, yPos + 22);
-            yPos += 35 + (msg.length * 4);
-        }
+            doc.setFontSize(24);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(0, 0, 0);
+            doc.text('Safety Analysis Report', pdfWidth / 2, yPos, { align: 'center' });
+            yPos += 15;
 
-        // Media Preview
-        const isImage = currentFile.file.type.startsWith('image/');
-        if (isImage) {
-            try {
-                const img = new Image();
-                img.src = currentFile.preview;
-                await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
-                const imgAspectRatio = img.naturalWidth / img.naturalHeight;
-                let imgWidth = contentWidth;
-                let imgHeight = imgWidth / imgAspectRatio;
-                const maxImgHeight = pdfHeight - yPos - margin - 15;
-                if (imgHeight > maxImgHeight) {
-                    imgHeight = maxImgHeight;
-                    imgWidth = imgHeight * imgAspectRatio;
-                }
-                const xOffset = (pdfWidth - imgWidth) / 2;
-                doc.addImage(img, 'PNG', xOffset, yPos, imgWidth, imgHeight);
-            } catch (e) {
-                doc.setTextColor(239, 68, 68);
-                doc.text('Could not embed media preview.', pdfWidth / 2, yPos + 20, { align: 'center' });
+            // File Info Box
+            doc.setDrawColor(200, 200, 200);
+            doc.setFillColor(245, 245, 245);
+            doc.roundedRect(margin, yPos, contentWidth, 28, 3, 3, 'FD');
+            doc.setFontSize(10);
+            doc.setTextColor(100, 100, 100);
+            doc.text('File Name:', margin + 5, yPos + 7);
+            doc.text('File Size:', margin + 5, yPos + 14);
+            doc.text('File Type:', margin + 5, yPos + 21);
+            doc.setTextColor(0, 0, 0);
+            doc.text(doc.splitTextToSize(currentFile.file.name, contentWidth - 35), margin + 30, yPos + 7);
+            doc.text(`${(currentFile.file.size / 1024).toFixed(2)} KB`, margin + 30, yPos + 14);
+            doc.text(currentFile.file.type, margin + 30, yPos + 21);
+            yPos += 35;
+
+            // Disaster Section
+            if (currentReport.disaster?.alert_type === 'critical') {
+                doc.setFillColor(220, 38, 38); // Red
+                doc.roundedRect(margin, yPos, contentWidth, 30, 2, 2, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(14);
+                doc.text('⚠️ CRITICAL DISASTER ALERT', margin + 5, yPos + 8);
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'normal');
+                doc.text(`DETECTED: ${currentReport.disaster.event_detected}`, margin + 5, yPos + 15);
+                
+                const msg = doc.splitTextToSize(`"${currentReport.disaster.message}"`, contentWidth - 10);
+                doc.text(msg, margin + 5, yPos + 22);
+                yPos += 35 + (msg.length * 4);
             }
-        } else {
-            doc.setFillColor(31, 41, 55);
-            doc.roundedRect(margin, yPos, contentWidth, 50, 3, 3, 'F');
-            doc.setFontSize(12);
-            doc.setTextColor(156, 163, 175);
-            doc.text('Media preview not available for this file type.', pdfWidth / 2, yPos + 25, { align: 'center' });
+
+            // Image Preview in PDF
+            const isImage = currentFile.file.type.startsWith('image/');
+            if (isImage) {
+                try {
+                    const img = new Image();
+                    img.src = currentFile.preview;
+                    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+                    const imgAspectRatio = img.naturalWidth / img.naturalHeight;
+                    let imgWidth = contentWidth;
+                    let imgHeight = imgWidth / imgAspectRatio;
+                    const maxImgHeight = pdfHeight - yPos - margin - 15;
+                    if (imgHeight > maxImgHeight) {
+                        imgHeight = maxImgHeight;
+                        imgWidth = imgHeight * imgAspectRatio;
+                    }
+                    const xOffset = (pdfWidth - imgWidth) / 2;
+                    doc.addImage(img, 'PNG', xOffset, yPos, imgWidth, imgHeight);
+                    yPos += imgHeight + 10;
+                } catch (e) {
+                    // Ignore image error
+                }
+            }
+            
+            // Findings
+            checkPageBreak(60);
+            drawSection('✅ Safety Measures Followed', currentReport.green, { r: 34, g: 197, b: 94 });
+            drawSection('❌ Safety Violations', currentReport.red, { r: 239, g: 68, b: 68 });
+            drawSection('🛡️ Mitigations', currentReport.mitigations, { r: 245, g: 158, b: 11 });
+
+            // Detailed Standards Breakdown
+            doc.addPage();
+            yPos = margin;
+            drawHeader(); // Re-draw header on the new page
+            yPos = 40;
+
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(0, 0, 0);
+            doc.text('Detailed IS Code Compliance Analysis', margin, yPos);
+            yPos += 15;
+            
+            // Loop through all standards for this specific file's report
+            SAFETY_STANDARDS_LIST.forEach((std) => {
+                const analysis = currentReport.standards_breakdown?.find(a => a.code.includes(std.code.split(':')[0]));
+                
+                let statusText = "NOT APPLICABLE";
+                let statusColor = { r: 156, g: 163, b: 175 }; // gray
+                let obsText = "No relevant content detected.";
+
+                if (analysis) {
+                    if (analysis.status === 'compliant') {
+                        statusText = "COMPLIANT";
+                        statusColor = { r: 34, g: 197, b: 94 }; // green
+                        obsText = analysis.observation;
+                    } else if (analysis.status === 'violation') {
+                        statusText = "VIOLATION DETECTED";
+                        statusColor = { r: 239, g: 68, b: 68 }; // red
+                        obsText = analysis.observation;
+                    } else {
+                        obsText = analysis.observation;
+                    }
+                }
+
+                // Estimate height needed for this block
+                const splitObs = doc.splitTextToSize(obsText, contentWidth - 6);
+                const blockHeight = 20 + (splitObs.length * 5) + 5;
+
+                checkPageBreak(blockHeight);
+
+                // Background Box
+                doc.setDrawColor(220, 220, 220);
+                doc.setFillColor(252, 252, 252);
+                doc.roundedRect(margin, yPos, contentWidth, blockHeight - 2, 2, 2, 'FD');
+
+                // Standard Title
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(0, 0, 0);
+                doc.text(std.code, margin + 4, yPos + 7);
+                
+                // Standard Desc
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                doc.setTextColor(100, 100, 100);
+                const titleWidth = doc.getTextWidth(std.code);
+                doc.text(std.title, margin + 6 + titleWidth, yPos + 7);
+
+                // Status Badge
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(statusColor.r, statusColor.g, statusColor.b);
+                doc.text(statusText, pdfWidth - margin - 5, yPos + 7, { align: 'right' });
+
+                // Observation Text
+                yPos += 12;
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(50, 50, 50);
+                doc.text(splitObs, margin + 4, yPos);
+                
+                yPos += (splitObs.length * 5) + 8;
+            });
         }
-        
-        // Report Content Pages
-        doc.addPage();
-        yPos = margin;
 
-        drawSection('✅ Safety Measures Followed', currentReport.green, { r: 34, g: 197, b: 94 });
-        drawSection('❌ Safety Violations', currentReport.red, { r: 239, g: 68, b: 68 });
-        drawSection('🛡️ Mitigations', currentReport.mitigations, { r: 245, g: 158, b: 11 });
-
-        // Add footers to all pages
+        // Footer numbering
         const pageCount = doc.internal.getNumberOfPages();
         for (let i = 1; i <= pageCount; i++) {
             doc.setPage(i);
             drawFooter(i, pageCount);
         }
 
-        doc.save(`Safety-Report-${currentFile.file.name.split('.')[0]}.pdf`);
+        const filename = targetFiles.length === 1 
+            ? `Detailed-Safety-Report-${targetFiles[0].file.name.split('.')[0]}.pdf` 
+            : `Consolidated-Site-Safety-Report-${new Date().toISOString().slice(0,10)}.pdf`;
+
+        doc.save(filename);
+    };
+
+    const handleDownloadSinglePdf = () => {
+        if (files[currentIndex] && reports[currentIndex]) {
+            generatePdf([files[currentIndex]], [reports[currentIndex]]);
+        }
+    };
+
+    const handleDownloadAllPdf = () => {
+        generatePdf(files, reports);
     };
 
     if (files.length === 0) {
@@ -317,14 +407,17 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
     const goToPrev = () => setCurrentIndex(Math.max(0, currentIndex - 1));
     const goToNext = () => setCurrentIndex(Math.min(files.length - 1, currentIndex + 1));
     
+    const hasMultipleFiles = files.length > 1;
+    const anyReportsReady = reports.some(r => r !== null && !r.error);
+
     return (
         <div className="flex-grow grid grid-cols-1 lg:grid-cols-2 gap-6 min-h-[calc(100vh-250px)]">
             {/* Left side: Media preview */}
-            <div className="flex flex-col bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-                <div className="flex-grow relative">
+            <div className="flex flex-col bg-gray-800/50 rounded-lg p-4 border border-gray-700 h-fit sticky top-4">
+                <div className="flex-grow relative min-h-[300px] md:min-h-[400px]">
                     {currentFile && <MediaPreview file={currentFile} />}
                 </div>
-                {files.length > 1 && (
+                {hasMultipleFiles && (
                     <div className="flex items-center justify-center pt-4">
                         <button onClick={goToPrev} disabled={currentIndex === 0} className="p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700 transition-colors">
                             <ChevronLeftIcon className="w-6 h-6" />
@@ -358,14 +451,17 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
                                 <p className="text-sm">{currentReport.error}</p>
                             </div>
                         ) : (
-                            <>
+                            <div className="animate-fade-in">
                                {currentReport.disaster && (
                                    <DisasterAlert disaster={currentReport.disaster} audioUrl={currentReport.audioUrl} />
                                )}
                                <ReportSection title="✅ Safety Measures Followed" items={currentReport.green} color="#22c55e" />
                                <ReportSection title="❌ Safety Violations" items={currentReport.red} color="#ef4444" />
                                <ReportSection title="🛡️ Mitigations" items={currentReport.mitigations} color="#f59e0b" />
-                            </>
+                               
+                               {/* Dynamic Standards Breakdown */}
+                               <SafetyStandardsReference analysisData={currentReport.standards_breakdown} />
+                            </div>
                         )
                     ) : !isAnalyzing && (
                          <div className="flex items-center justify-center h-full">
@@ -373,18 +469,35 @@ export const AnalysisViewer: React.FC<AnalysisViewerProps> = ({ files, reports, 
                         </div>
                     )}
                 </div>
-                 {currentReport && !currentReport.error && (
-                    <div className="pt-4 mt-4 border-t border-gray-700">
+                 
+                 <div className="flex flex-col gap-3 pt-4 mt-4 border-t border-gray-700">
+                     {/* Download Single */}
+                     {currentReport && !currentReport.error && (
                          <button
-                            onClick={handleDownloadPdf}
+                            onClick={handleDownloadSinglePdf}
                             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md transition-all duration-200 text-base hover:scale-105 active:scale-95"
-                            title="Download Report as PDF"
+                            title="Download PDF for this file only"
                         >
                             <DownloadIcon className="w-5 h-5" />
-                            <span>Download Report (PDF)</span>
+                            <span>Download This Report (PDF)</span>
                         </button>
-                    </div>
-                )}
+                     )}
+                     
+                     {/* Download All - Only show if multiple files and analysis started/done */}
+                     {hasMultipleFiles && anyReportsReady && (
+                         <button
+                            onClick={handleDownloadAllPdf}
+                            disabled={isAnalyzing}
+                            className="w-full flex items-center justify-center gap-2 bg-gray-700 hover:bg-gray-600 text-gray-200 font-bold py-2 px-4 rounded-md transition-all duration-200 text-base hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                            title={isAnalyzing ? "Wait for analysis to finish" : "Download combined PDF for all files"}
+                        >
+                            <FileTextIcon className="w-5 h-5" />
+                            <span>
+                                {isAnalyzing ? 'Analysis in Progress...' : 'Download Consolidated Report (All Files)'}
+                            </span>
+                        </button>
+                     )}
+                 </div>
             </div>
         </div>
     );

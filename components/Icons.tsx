@@ -125,3 +125,46 @@ export const ReportIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
     <line x1="10" y1="9" x2="8" y2="9" />
   </svg>
 );
+
+export const HardHatIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"></path>
+        <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"></path>
+        <path d="M4 15v-3a6 6 0 0 1 6-6h0"></path>
+        <path d="M14 6h0a6 6 0 0 1 6 6v3"></path>
+    </svg>
+);
+
+export const ShovelIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 22v-5l5-5 5 5-5 5z"></path>
+        <path d="M9.5 14.5 16 8"></path>
+        <path d="m17 2 5 5-.5.5a3.53 3.53 0 0 1-5 0s0 0 0 0a3.53 3.53 0 0 1 0-5L17 2z"></path>
+    </svg>
+);
+
+export const ZapIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+    </svg>
+);
+
+export const CubeIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m21 16-9 4-9-4"></path>
+        <path d="m21 12-9 4-9-4"></path>
+        <path d="m21 8-9 4-9-4"></path>
+        <path d="M12 3 3.5 8 12 13 20.5 8 12 3z"></path>
+    </svg>
+);
+
+export const CraneIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 22h16"></path>
+        <path d="M10 22V10"></path>
+        <path d="M14 22v-8"></path>
+        <path d="M8 10h3l2-2 9 9"></path>
+        <path d="m16 11 2-2"></path>
+        <circle cx="10" cy="10" r="2"></circle>
+    </svg>
+);

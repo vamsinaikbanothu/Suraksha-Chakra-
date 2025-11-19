@@ -7,11 +7,18 @@ export interface DisasterAnalysis {
   instructions?: string;
 }
 
+export interface StandardAnalysis {
+  code: string;
+  status: 'compliant' | 'violation' | 'not_applicable';
+  observation: string; // The specific detail found in the file
+}
+
 export interface SafetyReportData {
   green?: string[];
   red?: string[];
   mitigations?: string[];
   disaster?: DisasterAnalysis;
+  standards_breakdown?: StandardAnalysis[];
   audioUrl?: string; // Blob URL for the voice alert
   error?: string;
 }

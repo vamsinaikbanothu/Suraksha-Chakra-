@@ -4,7 +4,7 @@ import { Type } from "@google/genai";
 export const SAFETY_STANDARDS_LIST = [
   { code: "IS 3764:1992", title: "Excavation work safety (shoring, sloping, depth)" },
   { code: "IS 4081:1986", title: "Blasting and drilling safety" },
-  { code: "IS 3696 (Part 1 - 1987)", title: "Scaffolds safety (material, stability, guardrails, toe boards)" },
+  { code: "IS 3696 (Part 1 - 1987)", title: "Scaffolds safety (material, stability, guardrails)" },
   { code: "IS 3696 (Part 2 - 1991)", title: "Ladders safety" },
   { code: "IS 4130:1991", title: "Demolition safety" },
   { code: "IS 7205:1974", title: "Structural steel erection safety" },
@@ -69,12 +69,20 @@ ${INDIAN_SAFETY_STANDARDS}
 ${DISASTER_CONTEXT}
 
 Provide a concise safety report with your findings.
-For the general safety report (Green/Red/Mitigations), use only a single, short sentence per point.
-Structure your output into four categories:
+Structure your output into five categories:
 1.  **Disaster**: The disaster analysis object.
-2.  **Green**: Safety measures correctly followed. You MUST cite the relevant IS Code from the reference list above for each point (e.g., "[IS 2925] Workers wearing hard hats").
-3.  **Red**: Clear safety violations. You MUST cite the relevant IS Code from the reference list above that is violated (e.g., "[IS 3764] Excavation lacks shoring").
+2.  **Green**: Safety measures correctly followed. You MUST cite the relevant IS Code from the reference list above for each point.
+3.  **Red**: Clear safety violations. You MUST cite the relevant IS Code from the reference list above that is violated.
 4.  **Mitigations**: Suggested actions to improve safety.
+5.  **Standards Breakdown**: A strictly structured analysis of EACH IS Code listed in the reference section.
+    - You must iterate through the Reference Standards list provided above.
+    - For each code (e.g., "IS 3764:1992"), determine if it is "compliant", a "violation", or "not_applicable" based on the file content.
+    - **DETAILED OBSERVATION REQUIRED**: Provide a specific, technical observation describing exactly what was seen.
+    - **MANDATORY CLAUSE CITATION**: You MUST include the specific **CLAUSE** number or **SECTION** from the IS Code in your observation if applicable.
+      - *Example (Excavation)*: "Violation: Trench depth > 1.5m without shoring violates **IS 3764 Clause 4.1**."
+      - *Example (PPE)*: "Compliant: Helmets worn match **IS 2925** Class A specifications."
+      - *Example (Scaffold)*: "Violation: Missing toe boards on platform violates **IS 3696 Clause 7.2**."
+    - If the specific code is NOT applicable to the scene (e.g., looking for excavation rules in a picture of a roof), mark as "not_applicable" and state "No relevant activity/equipment detected."
 
 Your response must be in JSON format, adhering to the provided schema.
 `;
@@ -95,19 +103,32 @@ export const SAFETY_REPORT_SCHEMA = {
     },
     green: {
       type: Type.ARRAY,
-      description: "List of safety measures followed. Include specific IS Code citation in the string.",
+      description: "List of safety measures followed. Include specific IS Code citation.",
       items: { type: Type.STRING }
     },
     red: {
       type: Type.ARRAY,
-      description: "List of safety violations. Include specific IS Code citation in the string.",
+      description: "List of safety violations. Include specific IS Code citation.",
       items: { type: Type.STRING }
     },
     mitigations: {
       type: Type.ARRAY,
-      description: "List of single-sentence descriptions of suggested actions to improve safety.",
+      description: "List of single-sentence descriptions of suggested actions.",
       items: { type: Type.STRING }
+    },
+    standards_breakdown: {
+      type: Type.ARRAY,
+      description: "Detailed analysis mapped to each Indian Safety Standard.",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          code: { type: Type.STRING, description: "The exact IS Code string (e.g., 'IS 3764:1992')" },
+          status: { type: Type.STRING, enum: ["compliant", "violation", "not_applicable"] },
+          observation: { type: Type.STRING, description: "Specific finding including Clause/Section citations." }
+        },
+        required: ["code", "status", "observation"]
+      }
     }
   },
-  required: ["disaster", "green", "red", "mitigations"]
+  required: ["disaster", "green", "red", "mitigations", "standards_breakdown"]
 };
