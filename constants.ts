@@ -23,7 +23,8 @@ const INDIAN_SAFETY_STANDARDS = `
    ${INDIAN_SAFETY_STANDARDS_TEXT}
 `;
 
-const DISASTER_CONTEXT = `
+// Exporting this separately so the Service can inject it dynamically
+export const DISASTER_CONTEXT = `
 4. **Disaster Analyzer (CRITICAL)**:
    You must strictly check for the following **MAJOR DISASTERS** and **HIGH-RISK SYMPTOMS**.
 
@@ -66,7 +67,7 @@ Analyze the attached file (image, video, or document).
 
 ${INDIAN_SAFETY_STANDARDS}
 
-${DISASTER_CONTEXT}
+{{DISASTER_SECTION}}
 
 Provide a concise safety report with your findings.
 Structure your output into five categories:

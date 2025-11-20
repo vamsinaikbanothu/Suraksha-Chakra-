@@ -3,13 +3,14 @@ import React from 'react';
 import { useState, useCallback, useRef } from 'react';
 import { AnalysisViewer } from './components/AnalysisViewer';
 import { analyzeFile } from './services/geminiService';
-import { SafetyReportData, AppStatus, FileWithPreview } from './types';
+import { SafetyReportData, AppStatus, FileWithPreview, AppSettings } from './types';
 import { Header } from './components/Header';
 import { ProgressBar } from './components/ProgressBar';
 import { StatusBar } from './components/StatusBar';
 import { ProcessInfographic } from './components/ProcessInfographic';
 import { SafetyStandardsReference } from './components/SafetyStandardsReference';
 import { CapabilitiesExplorer } from './components/CapabilitiesExplorer';
+import { SettingsPanel } from './components/SettingsPanel';
 
 const App: React.FC = () => {
   const [files, setFiles] = useState<FileWithPreview[]>([]);
@@ -19,6 +20,12 @@ const App: React.FC = () => {
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('Select files to begin analysis.');
   const [customPrompt, setCustomPrompt] = useState('');
+  
+  // Default settings
+  const [settings, setSettings] = useState<AppSettings>({
+      enableDisasterCheck: true,
+      fastMode: false // Default to Detailed (Pro) mode for quality
+  });
   
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -75,12 +82,17 @@ const App: React.FC = () => {
         setStatusMessage(`[${i+1}/${files.length}] Analyzing: ${files[i].file.name}`);
 
         try {
-            const report = await analyzeFile(files[i].file, customPrompt, (p, m) => {
-              if (signal.aborted) return;
-              const fileProgress = p / 100;
-              setProgress(overallProgressStart + (fileProgress * (100 / files.length)));
-              setStatusMessage(`[${i+1}/${files.length}] ${m}`);
-            });
+            const report = await analyzeFile(
+                files[i].file, 
+                customPrompt, 
+                settings, // Pass the current settings
+                (p, m) => {
+                  if (signal.aborted) return;
+                  const fileProgress = p / 100;
+                  setProgress(overallProgressStart + (fileProgress * (100 / files.length)));
+                  setStatusMessage(`[${i+1}/${files.length}] ${m}`);
+                }
+            );
 
             if (signal.aborted) {
               setStatusMessage('Analysis stopped by user.');
@@ -104,7 +116,7 @@ const App: React.FC = () => {
       setStatusMessage('Analysis complete! View your reports.');
       setStatus(AppStatus.DONE);
     }
-  }, [files, status, customPrompt]);
+  }, [files, status, customPrompt, settings]);
 
   const stopAnalysis = () => {
     if (abortControllerRef.current) {
@@ -144,11 +156,20 @@ const App: React.FC = () => {
       <Header />
       
       <main className="flex-grow flex flex-col container mx-auto max-w-7xl mt-6">
+        
+        {/* Control Center: Settings & Progress */}
         <div 
             className="w-full bg-gray-800/50 rounded-lg p-4 mb-4 backdrop-blur-sm border border-gray-700 animate-slide-in-up" 
             style={{ animationDelay: '150ms' }}
         >
-            <div className="flex flex-col gap-4">
+            {/* Mode Switches */}
+            <SettingsPanel 
+                settings={settings} 
+                onSettingsChange={setSettings} 
+                disabled={status === AppStatus.ANALYZING}
+            />
+
+            <div className="flex flex-col gap-4 border-t border-gray-700 pt-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <StatusBar message={statusMessage} status={status}/>
                     <div className="w-full sm:w-auto flex items-center gap-2 sm:gap-4 flex-shrink-0">

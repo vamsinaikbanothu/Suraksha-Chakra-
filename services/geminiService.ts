@@ -1,7 +1,7 @@
 
 import { GoogleGenAI, GenerateContentResponse, Part, Modality } from "@google/genai";
-import { PROMPT, SAFETY_REPORT_SCHEMA } from '../constants';
-import { SafetyReportData } from '../types';
+import { PROMPT, SAFETY_REPORT_SCHEMA, DISASTER_CONTEXT } from '../constants';
+import { SafetyReportData, AppSettings } from '../types';
 
 const fileToGenerativePart = async (file: File): Promise<Part> => {
     const base64EncodedDataPromise = new Promise<string>((resolve, reject) => {
@@ -84,13 +84,14 @@ const writeString = (view: DataView, offset: number, string: string) => {
 export const analyzeFile = async (
     file: File, 
     customPrompt: string,
+    settings: AppSettings,
     onProgress: (progress: number, message: string) => void
 ): Promise<SafetyReportData> => {
     
     // API Key is read from process.env.API_KEY
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
     
-    onProgress(25, `Converting ${file.name}...`);
+    onProgress(10, `Processing ${file.name}...`);
 
     let filePart: Part;
     try {
@@ -105,26 +106,60 @@ export const analyzeFile = async (
     const isVideo = file.type.startsWith('video/');
     const isPdf = file.type === 'application/pdf';
 
-    let model;
-    if (isImage) {
-        model = 'gemini-2.5-flash'; // Faster for simple image analysis
-    } else if (isVideo || isPdf) {
-        model = 'gemini-2.5-pro'; // More powerful for complex video/document analysis
+    // --- Mode Selection Logic ---
+    let model = 'gemini-2.5-flash'; // Default to flash
+    
+    if (settings.fastMode) {
+        // Turbo Mode: Force Flash for everything
+        model = 'gemini-2.5-flash';
     } else {
-        return { error: `File type "${file.type}" is not supported.` };
+        // Detailed Mode: Use Pro for complex tasks
+        if (isImage) {
+            model = 'gemini-2.5-flash';
+        } else if (isVideo || isPdf) {
+            model = 'gemini-2.5-pro';
+        }
     }
     
-    onProgress(50, `Uploading to Gemini with ${model}...`);
+    const modeText = settings.fastMode ? 'Turbo Mode ⚡' : 'Deep Scan Mode 🧠';
+    onProgress(30, `Initializing ${modeText} (${model})...`);
     
-    const finalPrompt = customPrompt.trim() ? customPrompt : PROMPT;
+    // --- Dynamic Prompt Construction ---
+    let dynamicPrompt = customPrompt.trim() ? customPrompt : PROMPT;
+    
+    if (settings.enableDisasterCheck) {
+        // Inject Disaster Context
+        dynamicPrompt = dynamicPrompt.replace('{{DISASTER_SECTION}}', DISASTER_CONTEXT);
+    } else {
+        // CRITICAL SPEED FIX: Completely remove the disaster context tokens instead of just skipping instructions.
+        // This reduces input token count significantly.
+        dynamicPrompt = dynamicPrompt.replace('{{DISASTER_SECTION}}', "");
+        // Add a small hint to the end to ensure JSON structure validity
+        dynamicPrompt += "\nNOTE: Disaster detection is OFF. Set 'disaster.alert_type' to 'none' immediately.";
+    }
+
+    // --- Turbo Mode Optimization Instructions ---
+    if (settings.fastMode) {
+        dynamicPrompt += `
+        
+        **URGENT SPEED OVERRIDE**:
+        1. Keep descriptions extremely concise (max 1 sentence).
+        2. In 'standards_breakdown', **ONLY** return objects where status is 'compliant' or 'violation'.
+        3. **DO NOT** include objects for 'not_applicable' standards. Omit them entirely from the array to save generation time.
+        `;
+    }
 
     try {
         const response: GenerateContentResponse = await ai.models.generateContent({
             model: model,
-            contents: { parts: [filePart, { text: finalPrompt }] },
+            contents: { parts: [filePart, { text: dynamicPrompt }] },
             config: {
                 responseMimeType: "application/json",
-                responseSchema: SAFETY_REPORT_SCHEMA
+                responseSchema: SAFETY_REPORT_SCHEMA,
+                // Lower temperature for faster, deterministic sampling in Turbo Mode
+                temperature: settings.fastMode ? 0.3 : 1.0,
+                // Restrict topK to reduce search space in Turbo Mode
+                topK: settings.fastMode ? 20 : 40,
             }
         });
 
@@ -134,8 +169,8 @@ export const analyzeFile = async (
         const cleanJsonString = jsonString.replace(/^```json\n?/, '').replace(/```$/, '');
         const reportData = JSON.parse(cleanJsonString);
 
-        // --- Disaster TTS Generation ---
-        if (reportData.disaster && reportData.disaster.alert_type === 'critical' && reportData.disaster.message) {
+        // --- Disaster TTS Generation (Only if Disaster Mode is ON and Critical) ---
+        if (settings.enableDisasterCheck && reportData.disaster && reportData.disaster.alert_type === 'critical' && reportData.disaster.message) {
              onProgress(90, 'Critical Alert: Generating emergency voice broadcast...');
              try {
                 const ttsResponse = await ai.models.generateContent({

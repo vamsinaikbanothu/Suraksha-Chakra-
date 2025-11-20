@@ -28,6 +28,11 @@ export interface FileWithPreview {
   preview: string;
 }
 
+export interface AppSettings {
+  enableDisasterCheck: boolean;
+  fastMode: boolean;
+}
+
 export enum AppStatus {
   IDLE = 'IDLE',
   READY = 'READY',
